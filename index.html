@@ -62,6 +62,7 @@ h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
   border:1px solid var(--line);color:var(--txt);border-radius:11px;padding:8px 13px;font-size:12.5px;
   font-family:inherit;cursor:pointer;z-index:9}
 [hidden]{display:none!important}
+#file{position:absolute;width:2px;height:2px;opacity:0;left:0;top:0}
 #took{color:var(--dim);font-size:12.5px;margin-top:10px;text-align:center}
 </style>
 </head>
@@ -84,7 +85,7 @@ h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
       <b>اختار أغنية</b>
       <span>mp3 · wav · m4a</span>
     </div>
-    <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+    <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" style="position:absolute;width:2px;height:2px;opacity:0;left:0;top:0">
     <div id="info" hidden>
       <div id="fname"></div>
       <div id="fmeta"></div>
@@ -330,10 +331,11 @@ ui.start.addEventListener('click', async () => {
     setProgress(0.5, 'بيهيّئ الموديل…');
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = ORT_CDN;
-    let session;
+    let session, engine = 'WebGPU';
     try {
       session = await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu', 'wasm'], graphOptimizationLevel: 'all' });
     } catch (e) {
+      engine = 'WASM';
       session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
     }
     const inName = session.inputNames[0], outName = session.outputNames[0];
@@ -379,7 +381,7 @@ ui.start.addEventListener('click', async () => {
     } catch (e) { ui.dlMp3.hidden = true; }
     ui.player.src = playUrl;
     const secs = (performance.now() - t0) / 1000;
-    ui.took.textContent = 'خلص في ' + fmtTime(secs) + (mp3Ok ? '' : ' — mp3 مش متاح على المتصفح ده، خد wav');
+    ui.took.textContent = 'خلص في ' + fmtTime(secs) + ' · ' + engine + (mp3Ok ? '' : ' · mp3 مش متاح هنا، خد wav');
     setProgress(1, 'خلص');
     ui.result.hidden = false;
     ui.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
