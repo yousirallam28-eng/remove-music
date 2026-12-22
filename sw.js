@@ -1,5 +1,5 @@
-const CACHE = 'rm-shell-v2';
-const ASSETS = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'rm-shell-v3';
+const ASSETS = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'worker.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
