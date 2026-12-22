@@ -92,13 +92,6 @@ h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
     </div>
   </div>
 
-  <div class="card">
-    <div id="models">
-      <button data-k="fast" class="on">سريع<small>٣٠ ميجا · أسرع</small></button>
-      <button data-k="hq">أعلى جودة<small>٦٧ ميجا · أبطأ</small></button>
-    </div>
-  </div>
-
   <button id="start" disabled>ابدأ</button>
 
   <div id="prog" hidden>
@@ -246,7 +239,7 @@ const SR = 44100;
 const el = (id) => document.getElementById(id);
 const ui = {
   drop: el('drop'), file: el('file'), info: el('info'), name: el('fname'), meta: el('fmeta'),
-  models: el('models'), start: el('start'), prog: el('prog'), bar: el('bar'), pct: el('pct'),
+  start: el('start'), prog: el('prog'), bar: el('bar'), pct: el('pct'),
   status: el('status'), eta: el('eta'), result: el('result'), player: el('player'),
   dlMp3: el('dlmp3'), dlWav: el('dlwav'), took: el('took'), err: el('err'), install: el('install'),
 };
@@ -312,12 +305,6 @@ async function resampleBuffer(buf, target) {
   const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
   return await off.startRendering();
 }
-
-ui.models.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-k]'); if (!b || state.busy) return;
-  state.modelKey = b.dataset.k;
-  [...ui.models.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x === b));
-});
 
 ui.start.addEventListener('click', async () => {
   if (state.busy || !state.buffer) return;
