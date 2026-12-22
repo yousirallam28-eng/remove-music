@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<title>شيل الموسيقى</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.webgpu.min.js"></script>
+<style>
+:root{
+  --bg:#0a0e13; --card:#121922; --card2:#0f151d; --line:#1d2733; --txt:#e9eef5; --dim:#8798ad;
+  --acc:#35d39a; --acc2:#1b9c73; --danger:#ff6b6b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif}
+body{min-height:100dvh;background:
+  radial-gradient(120% 60% at 50% -10%, #12232c 0%, rgba(10,14,19,0) 60%), var(--bg);
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+.wrap{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;margin:6px 2px 18px}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
+.sub{color:var(--dim);font-size:13px;margin:4px 2px 18px;line-height:1.6}
+.card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);
+  border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+#drop{border:1.5px dashed #26333f;border-radius:18px;padding:26px 16px;text-align:center;
+  cursor:pointer;transition:border-color .2s,background .2s;background:rgba(255,255,255,.01)}
+#drop.over{border-color:var(--acc);background:rgba(53,211,154,.06)}
+#drop svg{width:34px;height:34px;stroke:var(--acc);fill:none;stroke-width:1.7;margin-bottom:8px}
+#drop b{display:block;font-size:15px;font-weight:600;margin-bottom:4px}
+#drop span{color:var(--dim);font-size:12px}
+#info{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px}
+#fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+#fmeta{color:var(--dim);white-space:nowrap}
+#models{display:flex;gap:8px}
+#models button{flex:1;background:#0e141b;border:1px solid var(--line);color:var(--dim);
+  border-radius:12px;padding:11px 8px;font-size:13px;font-family:inherit;cursor:pointer;
+  transition:.18s;line-height:1.5}
+#models button.on{border-color:var(--acc);color:var(--txt);background:rgba(53,211,154,.09)}
+#models button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+#start{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;
+  font-family:inherit;color:#04120c;background:linear-gradient(180deg,var(--acc),var(--acc2));
+  cursor:pointer;transition:transform .12s,opacity .2s}
+#start:active{transform:scale(.985)}
+#start:disabled{opacity:.4;cursor:default}
+#prog{margin-top:14px}
+.track{height:8px;border-radius:99px;background:#0c1219;overflow:hidden;border:1px solid var(--line)}
+#bar{height:100%;width:0%;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .25s}
+.row{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--dim)}
+#pct{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:600}
+#result audio{width:100%;margin-bottom:12px;border-radius:12px}
+.dls{display:flex;gap:8px}
+.dls a{flex:1;text-align:center;text-decoration:none;padding:13px;border-radius:12px;font-size:14px;
+  font-weight:600;border:1px solid var(--line);color:var(--txt);background:#0e141b}
+.dls a.primary{background:linear-gradient(180deg,var(--acc),var(--acc2));color:#04120c;border:0}
+#err{color:var(--danger);font-size:13px;margin-top:10px;line-height:1.6}
+.note{color:var(--dim);font-size:11.5px;line-height:1.8;text-align:center;margin-top:6px}
+#install{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:14px;background:#131c25;
+  border:1px solid var(--line);color:var(--txt);border-radius:11px;padding:8px 13px;font-size:12.5px;
+  font-family:inherit;cursor:pointer;z-index:9}
+[hidden]{display:none!important}
+#took{color:var(--dim);font-size:12.5px;margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<button id="install" hidden>تثبيت</button>
+<div class="wrap">
+  <header>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#35d39a" stroke-width="1.8" stroke-linecap="round">
+      <path d="M4 13v-2M8 16V8M12 19V5M16 16V8M20 13v-2"/>
+    </svg>
+    <h1>شيل الموسيقى</h1>
+  </header>
+  <div class="sub">ارفع الأغنية، ويطلعلك الغناء لوحده من غير موسيقى.</div>
+
+  <div class="card">
+    <div id="drop">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <b>اختار أغنية</b>
+      <span>mp3 · wav · m4a</span>
+    </div>
+    <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+    <div id="info" hidden>
+      <div id="fname"></div>
+      <div id="fmeta"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="models">
+      <button data-k="fast" class="on">سريع<small>٣٠ ميجا · أسرع</small></button>
+      <button data-k="hq">أعلى جودة<small>٦٧ ميجا · أبطأ</small></button>
+    </div>
+  </div>
+
+  <button id="start" disabled>ابدأ</button>
+
+  <div id="prog" hidden>
+    <div class="track"><div id="bar"></div></div>
+    <div class="row"><span id="status"></span><span id="pct">0%</span></div>
+    <div class="row"><span id="eta"></span><span></span></div>
+  </div>
+
+  <div id="err" hidden></div>
+
+  <div class="card" id="result" hidden style="margin-top:16px">
+    <audio id="player" controls playsinline></audio>
+    <div class="dls">
+      <a id="dlmp3" class="primary" download="vocals.mp3" href="#">تحميل MP3</a>
+      <a id="dlwav" download="vocals.wav" href="#">تحميل WAV</a>
+    </div>
+    <div id="took"></div>
+  </div>
+
+  <div class="note">كل حاجة بتحصل على جهازك، مفيش رفع لأي سيرفر.<br>المرة الأولى بتنزّل الموديل، وبعدها بيبقى محفوظ على جهازك.</div>
+</div>
+<script type="module">
+// MDX-Net vocal separation core: 6144-point STFT (hop 1024), mixed-radix FFT, chunked inference.
+const N_FFT = 6144, HOP = 1024, DIM_T = 256;
+const PAD = N_FFT >> 1, CHUNK = DIM_T * HOP, VALID = CHUNK - 2 * PAD;
+const HALF = N_FFT >> 1, BINS = HALF + 1, M = 2048;
+
+const rev = new Uint16Array(M);
+for (let i = 0; i < M; i++) { let r = 0, x = i; for (let b = 0; b < 11; b++) { r = (r << 1) | (x & 1); x >>= 1; } rev[i] = r; }
+const cosT = new Float64Array(M >> 1), sinT = new Float64Array(M >> 1);
+for (let i = 0; i < (M >> 1); i++) { cosT[i] = Math.cos(2 * Math.PI * i / M); sinT[i] = -Math.sin(2 * Math.PI * i / M); }
+const W3r = Math.cos(2 * Math.PI / 3), W3i = -Math.sin(2 * Math.PI / 3);
+const W3r2 = Math.cos(4 * Math.PI / 3), W3i2 = -Math.sin(4 * Math.PI / 3);
+const cN = new Float64Array(M), sN = new Float64Array(M), cN2 = new Float64Array(M), sN2 = new Float64Array(M);
+for (let n = 0; n < M; n++) { const a = 2 * Math.PI * n / N_FFT, b = 2 * a; cN[n] = Math.cos(a); sN[n] = -Math.sin(a); cN2[n] = Math.cos(b); sN2[n] = -Math.sin(b); }
+
+const tRe = new Float64Array(M), tIm = new Float64Array(M);
+const win = new Float64Array(N_FFT);
+for (let n = 0; n < N_FFT; n++) win[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N_FFT);
+const wsum = new Float64Array((DIM_T - 1) * HOP + N_FFT);
+for (let t = 0; t < DIM_T; t++) for (let n = 0; n < N_FFT; n++) wsum[t * HOP + n] += win[n] * win[n];
+
+function fft2048(re, im) {
+  for (let i = 0; i < M; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= M; len <<= 1) {
+    const half = len >> 1, step = M / len;
+    for (let i = 0; i < M; i += len) {
+      for (let j = 0, k = 0; j < half; j++, k += step) {
+        const c = cosT[k], s = sinT[k], a = i + j, b = a + half;
+        const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+  }
+}
+
+const oRe = new Float64Array(N_FFT), oIm = new Float64Array(N_FFT);
+function fft6144(re, im, oRe, oIm) {
+  for (let k1 = 0; k1 < 3; k1++) {
+    for (let n = 0; n < M; n++) {
+      const a0r = re[n], a0i = im[n], b0r = re[M + n], b0i = im[M + n], c0r = re[2 * M + n], c0i = im[2 * M + n];
+      let p1r, p1i, p2r, p2i;
+      if (k1 === 0) { p1r = b0r; p1i = b0i; p2r = c0r; p2i = c0i; }
+      else if (k1 === 1) {
+        p1r = b0r * W3r - b0i * W3i; p1i = b0r * W3i + b0i * W3r;
+        p2r = c0r * W3r2 - c0i * W3i2; p2i = c0r * W3i2 + c0i * W3r2;
+      } else {
+        p1r = b0r * W3r2 - b0i * W3i2; p1i = b0r * W3i2 + b0i * W3r2;
+        p2r = c0r * W3r - c0i * W3i; p2i = c0r * W3i + c0i * W3r;
+      }
+      let ar = a0r + p1r + p2r, ai = a0i + p1i + p2i;
+      if (k1 === 1) { const t = ar * cN[n] - ai * sN[n]; ai = ar * sN[n] + ai * cN[n]; ar = t; }
+      else if (k1 === 2) { const t = ar * cN2[n] - ai * sN2[n]; ai = ar * sN2[n] + ai * cN2[n]; ar = t; }
+      tRe[n] = ar; tIm[n] = ai;
+    }
+    fft2048(tRe, tIm);
+    for (let k2 = 0; k2 < M; k2++) { const k = k1 + 3 * k2; oRe[k] = tRe[k2]; oIm[k] = tIm[k2]; }
+  }
+}
+
+const fRe = new Float64Array(N_FFT), fIm = new Float64Array(N_FFT);
+const gRe = new Float64Array(N_FFT), gIm = new Float64Array(N_FFT);
+function stftFrame(xL, xR, start, dimF, out, t) {
+  for (let n = 0; n < N_FFT; n++) {
+    const g = start + n, w = win[n], ok = g >= 0 && g < xL.length;
+    fRe[n] = ok ? xL[g] * w : 0; fIm[n] = 0;
+    gRe[n] = ok ? xR[g] * w : 0; gIm[n] = 0;
+  }
+  const sz = dimF * DIM_T;
+  fft6144(fRe, fIm, oRe, oIm);
+  for (let f = 0; f < dimF; f++) { const idx = f * DIM_T + t; out[idx] = oRe[f]; out[2 * sz + idx] = oIm[f]; }
+  fft6144(gRe, gIm, oRe, oIm);
+  for (let f = 0; f < dimF; f++) { const idx = f * DIM_T + t; out[sz + idx] = oRe[f]; out[3 * sz + idx] = oIm[f]; }
+}
+
+const iRe = new Float64Array(N_FFT), iIm = new Float64Array(N_FFT);
+function istftChannel(spec, reBase, imBase, dimF, acc) {
+  for (let t = 0; t < DIM_T; t++) {
+    iRe.fill(0); iIm.fill(0);
+    for (let f = 0; f < dimF; f++) { const idx = f * DIM_T + t; iRe[f] = spec[reBase + idx]; iIm[f] = spec[imBase + idx]; }
+    // inverse: conj -> fft -> conj -> /N
+    for (let f = 1; f < dimF; f++) { iRe[N_FFT - f] = iRe[f]; iIm[N_FFT - f] = -iIm[f]; }
+    for (let n = 0; n < N_FFT; n++) iIm[n] = -iIm[n];
+    fft6144(iRe, iIm, oRe, oIm);
+    const base = t * HOP;
+    for (let n = 0; n < N_FFT; n++) acc[base + n] += (oRe[n] / N_FFT) * win[n];
+  }
+}
+
+async function separate(dimF, xL, xR, runModel, onProgress) {
+  const n = xL.length, sz = dimF * DIM_T;
+  const outL = new Float32Array(n), outR = new Float32Array(n);
+  const input = new Float32Array(4 * sz);
+  const accL = new Float64Array((DIM_T - 1) * HOP + N_FFT);
+  const accR = new Float64Array((DIM_T - 1) * HOP + N_FFT);
+  const total = Math.ceil(n / VALID);
+  for (let c = 0; c < total; c++) {
+    const chunkStart = c * VALID, srcStart = chunkStart - PAD;
+    input.fill(0);
+    for (let t = 0; t < DIM_T; t++) stftFrame(xL, xR, srcStart + t * HOP, dimF, input, t);
+    const spec = await runModel(input);
+    accL.fill(0); accR.fill(0);
+    istftChannel(spec, 0, 2 * sz, dimF, accL);
+    istftChannel(spec, sz, 3 * sz, dimF, accR);
+    const end = Math.min(chunkStart + VALID, n);
+    for (let g = chunkStart; g < end; g++) {
+      const i = g - chunkStart + PAD;
+      const w = wsum[i] || 1;
+      outL[g] = accL[i] / w; outR[g] = accR[i] / w;
+    }
+    if (onProgress) onProgress(c + 1, total);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return { outL, outR };
+}
+
+const ORT_VER = '1.19.2';
+const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;
+const MODELS = {
+  fast: { url: 'https://huggingface.co/seanghay/uvr_models/resolve/main/UVR_MDXNET_2_9682.onnx', dimF: 2048, mb: 30 },
+  hq:   { url: 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Vocal_2.onnx', dimF: 3072, mb: 67 },
+};
+const SR = 44100;
+
+const el = (id) => document.getElementById(id);
+const ui = {
+  drop: el('drop'), file: el('file'), info: el('info'), name: el('fname'), meta: el('fmeta'),
+  models: el('models'), start: el('start'), prog: el('prog'), bar: el('bar'), pct: el('pct'),
+  status: el('status'), eta: el('eta'), result: el('result'), player: el('player'),
+  dlMp3: el('dlmp3'), dlWav: el('dlwav'), took: el('took'), err: el('err'), install: el('install'),
+};
+
+let state = { file: null, buffer: null, modelKey: 'fast', busy: false, urls: [] };
+
+function setProgress(p, text, eta) {
+  ui.prog.hidden = false;
+  const v = Math.max(0, Math.min(1, p));
+  ui.bar.style.width = (v * 100).toFixed(1) + '%';
+  ui.pct.textContent = Math.round(v * 100) + '%';
+  if (text) ui.status.textContent = text;
+  ui.eta.textContent = eta || '';
+}
+function fail(msg) { ui.err.textContent = msg; ui.err.hidden = false; }
+function clearErr() { ui.err.hidden = true; ui.err.textContent = ''; }
+
+ui.drop.addEventListener('click', () => ui.file.click());
+ui.file.addEventListener('change', async () => { if (ui.file.files[0]) await pickFile(ui.file.files[0]); });
+['dragover', 'dragenter'].forEach(e => ui.drop.addEventListener(e, ev => { ev.preventDefault(); ui.drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(e => ui.drop.addEventListener(e, ev => { ev.preventDefault(); ui.drop.classList.remove('over'); }));
+ui.drop.addEventListener('drop', async (ev) => { const f = ev.dataTransfer.files[0]; if (f) await pickFile(f); });
+
+async function pickFile(file) {
+  clearErr(); ui.result.hidden = true;
+  state.file = file; state.buffer = null;
+  ui.name.textContent = file.name;
+  ui.meta.textContent = (file.size / 1048576).toFixed(1) + ' ميجا';
+  ui.info.hidden = false;
+  ui.start.disabled = true;
+  try {
+    setProgress(0, 'بيقرا الملف…');
+    state.buffer = await decodeAudio(file);
+    const d = state.buffer.length / SR;
+    ui.meta.textContent = fmtTime(d) + ' · ' + (file.size / 1048576).toFixed(1) + ' ميجا';
+    ui.start.disabled = false;
+    ui.prog.hidden = true;
+  } catch (e) {
+    fail('مش عارف أقرا الملف ده. جرّب mp3 أو wav أو m4a.');
+    ui.prog.hidden = true;
+  }
+}
+
+function fmtTime(s) {
+  s = Math.round(s); const m = Math.floor(s / 60), r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
+
+async function decodeAudio(file) {
+  const ab = await file.arrayBuffer();
+  let ctx;
+  try { ctx = new AudioContext({ sampleRate: SR, latencyHint: 'playback' }); } catch (e) { ctx = new AudioContext(); }
+  let buf = await ctx.decodeAudioData(ab);
+  const sr = buf.sampleRate;
+  ctx.close && ctx.close();
+  if (Math.abs(sr - SR) > 1) buf = await resampleBuffer(buf, SR);
+  return buf;
+}
+
+async function resampleBuffer(buf, target) {
+  const len = Math.ceil(buf.duration * target);
+  const off = new OfflineAudioContext(2, len, target);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  return await off.startRendering();
+}
+
+ui.models.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-k]'); if (!b || state.busy) return;
+  state.modelKey = b.dataset.k;
+  [...ui.models.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x === b));
+});
+
+ui.start.addEventListener('click', async () => {
+  if (state.busy || !state.buffer) return;
+  state.busy = true; clearErr(); ui.start.disabled = true; ui.result.hidden = true;
+  ui.took.textContent = '';
+  const t0 = performance.now();
+  try {
+    const model = MODELS[state.modelKey];
+    setProgress(0, 'بيحمّل الموديل (' + model.mb + ' ميجا)…');
+    const bytes = await loadModelBytes(model.url, (p) => setProgress(p * 0.5, 'بيحمّل الموديل…'));
+    setProgress(0.5, 'بيهيّئ الموديل…');
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = ORT_CDN;
+    let session;
+    try {
+      session = await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu', 'wasm'], graphOptimizationLevel: 'all' });
+    } catch (e) {
+      session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    }
+    const inName = session.inputNames[0], outName = session.outputNames[0];
+    const dimF = model.dimF;
+    const runModel = async (input) => {
+      const t = new ort.Tensor('float32', input, [1, 4, dimF, DIM_T]);
+      const res = await session.run({ [inName]: t });
+      let o = res[outName];
+      if ((!o.data || o.data.length === 0) && o.getData) o = await o.getData();
+      return o.data;
+    };
+
+    const n = state.buffer.length;
+    const xL = new Float32Array(n), xR = new Float32Array(n);
+    xL.set(state.buffer.getChannelData(0));
+    xR.set(state.buffer.numberOfChannels > 1 ? state.buffer.getChannelData(1) : state.buffer.getChannelData(0));
+    let peak = 0;
+    for (let i = 0; i < n; i++) { const a = Math.abs(xL[i]), b = Math.abs(xR[i]); if (a > peak) peak = a; if (b > peak) peak = b; }
+    const norm = peak > 0 ? 0.9 / peak : 1;
+    if (norm !== 1) { for (let i = 0; i < n; i++) { xL[i] *= norm; xR[i] *= norm; } }
+
+    const tSep = performance.now();
+    const { outL, outR } = await separate(dimF, xL, xR, runModel, (i, total) => {
+      const el2 = (performance.now() - tSep) / 1000;
+      const per = el2 / i, left = per * (total - i);
+      setProgress(0.5 + 0.45 * (i / total), 'بيفصل الصوت… (' + i + ' من ' + total + ')', left > 1 ? 'فاضل ~' + fmtTime(left) : '');
+    });
+    const gain = norm !== 1 ? 1 / norm : 1;
+    if (gain !== 1) { for (let i = 0; i < n; i++) { outL[i] *= gain; outR[i] *= gain; } }
+
+    setProgress(0.96, 'بيجهّز الملفات…');
+    const wav = encodeWav(outL, outR, SR);
+    state.urls.forEach(u => URL.revokeObjectURL(u)); state.urls = [];
+    const wavUrl = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+    state.urls.push(wavUrl);
+    ui.dlWav.href = wavUrl;
+    let playUrl = wavUrl, mp3Ok = false;
+    try {
+      const mp3 = await encodeMp3(outL, outR, SR, (p) => setProgress(0.96 + 0.04 * p, 'بيحوّل mp3…'));
+      const mp3Url = URL.createObjectURL(new Blob([mp3], { type: 'audio/mpeg' }));
+      state.urls.push(mp3Url);
+      ui.dlMp3.href = mp3Url; ui.dlMp3.hidden = false; playUrl = mp3Url; mp3Ok = true;
+    } catch (e) { ui.dlMp3.hidden = true; }
+    ui.player.src = playUrl;
+    const secs = (performance.now() - t0) / 1000;
+    ui.took.textContent = 'خلص في ' + fmtTime(secs) + (mp3Ok ? '' : ' — mp3 مش متاح على المتصفح ده، خد wav');
+    setProgress(1, 'خلص');
+    ui.result.hidden = false;
+    ui.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) {
+    fail('حصلت مشكلة: ' + (e && e.message ? e.message : e));
+    ui.prog.hidden = true;
+  } finally {
+    state.busy = false; ui.start.disabled = false;
+  }
+});
+
+async function loadModelBytes(url, onP) {
+  let cache = null;
+  try { cache = await caches.open('models-v1'); } catch (e) {}
+  if (cache) {
+    const hit = await cache.match(url);
+    if (hit) { onP(1); return new Uint8Array(await hit.arrayBuffer()); }
+  }
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error('تحميل الموديل فشل (' + res.status + ')');
+  const total = Number(res.headers.get('content-length')) || 0;
+  let buf;
+  if (res.body && res.body.getReader) {
+    const reader = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) onP(got / total); }
+    buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  } else {
+    buf = new Uint8Array(await res.arrayBuffer()); onP(1);
+  }
+  if (cache) cache.put(url, new Response(buf.slice().buffer, { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
+  return buf;
+}
+
+function encodeWav(L, R, sr) {
+  const n = L.length, bytes = 44 + n * 4;
+  const ab = new ArrayBuffer(bytes), v = new DataView(ab);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, bytes - 8, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 4, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(-1, Math.min(1, L[i])), b = Math.max(-1, Math.min(1, R[i]));
+    v.setInt16(o, a < 0 ? a * 0x8000 : a * 0x7fff, true); o += 2;
+    v.setInt16(o, b < 0 ? b * 0x8000 : b * 0x7fff, true); o += 2;
+  }
+  return ab;
+}
+
+async function encodeMp3(L, R, sr, onP) {
+  const mod = await import('https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/+esm');
+  const lame = mod.default && mod.default.Mp3Encoder ? mod.default : mod;
+  const enc = new lame.Mp3Encoder(2, sr, 160);
+  const n = L.length, block = 1152, out = [];
+  const l = new Int16Array(block), r = new Int16Array(block);
+  for (let i = 0; i < n; i += block) {
+    const len = Math.min(block, n - i);
+    for (let j = 0; j < len; j++) {
+      const a = Math.max(-1, Math.min(1, L[i + j])), b = Math.max(-1, Math.min(1, R[i + j]));
+      l[j] = a < 0 ? a * 0x8000 : a * 0x7fff; r[j] = b < 0 ? b * 0x8000 : b * 0x7fff;
+    }
+    const sub = enc.encodeBuffer(l.subarray(0, len), r.subarray(0, len));
+    if (sub.length) out.push(new Int8Array(sub));
+    if ((i / block) % 200 === 0) { onP(i / n); await new Promise(res => setTimeout(res, 0)); }
+  }
+  const end = enc.flush(); if (end.length) out.push(new Int8Array(end));
+  let total = 0; for (const c of out) total += c.length;
+  const res = new Uint8Array(total); let o = 0;
+  for (const c of out) { res.set(new Uint8Array(c.buffer, c.byteOffset, c.length), o); o += c.length; }
+  onP(1);
+  return res;
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; ui.install.hidden = false; });
+ui.install.addEventListener('click', async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; ui.install.hidden = true; });
+window.addEventListener('appinstalled', () => { ui.install.hidden = true; });
+if (window.matchMedia('(display-mode: standalone)').matches) ui.install.hidden = true;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+</script>
+</body>
+</html>
