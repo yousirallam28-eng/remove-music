@@ -126,7 +126,13 @@ const ui = {
   dlMp3: el('dlmp3'), dlWav: el('dlwav'), took: el('took'), err: el('err'), install: el('install'),
 };
 
-let state = { file: null, buffer: null, busy: false, urls: [], worker: null, timer: null, t0: 0 };
+let state = { file: null, buffer: null, busy: false, urls: [], worker: null, timer: null, t0: 0, wake: null };
+
+async function grabWake() {
+  try { if ('wakeLock' in navigator && !state.wake) state.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function dropWake() { try { if (state.wake) state.wake.release(); } catch (e) {} state.wake = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.busy) grabWake(); });
 
 function setProgress(p, text, eta) {
   ui.prog.hidden = false;
@@ -192,6 +198,7 @@ async function resampleBuffer(buf, target) {
 function stopBusy() {
   state.busy = false;
   ui.start.disabled = false;
+  dropWake();
   if (state.timer) { clearInterval(state.timer); state.timer = null; }
 }
 
@@ -200,6 +207,7 @@ ui.start.addEventListener('click', async () => {
   state.busy = true; clearErr(); ui.start.disabled = true; ui.result.hidden = true;
   ui.took.textContent = '';
   state.t0 = performance.now();
+  grabWake();
   const buf = state.buffer;
   const n = buf.length;
   try {
@@ -226,7 +234,8 @@ ui.start.addEventListener('click', async () => {
         chunkStart = performance.now();
         const el2 = (chunkStart - state.t0) / 1000;
         const per = el2 / d.i, left = per * (d.total - d.i);
-        setProgress(0.5 + 0.45 * (d.i / d.total), 'بيفصل الصوت… (' + d.i + ' من ' + d.total + ')', left > 1 ? 'فاضل ~' + fmtTime(left) : '');
+        setProgress(0.5 + 0.45 * (d.i / d.total), 'بيفصل الصوت… (' + d.i + ' من ' + d.total + ')',
+          'عدّى ' + fmtTime(el2) + (left > 1 ? ' · فاضل ~' + fmtTime(left) : ''));
       } else if (d.type === 'done') {
         finish(d.left, d.right);
       } else if (d.type === 'error') {
@@ -241,8 +250,9 @@ ui.start.addEventListener('click', async () => {
     state.timer = setInterval(() => {
       if (!state.busy) return;
       const el2 = (performance.now() - state.t0) / 1000;
-      if (el2 > 20) ui.eta.textContent = (ui.eta.textContent || '') + '';
-    }, 5000);
+      const m = ui.eta.textContent.match(/· فاضل ~(.*)$/);
+      ui.eta.textContent = 'عدّى ' + fmtTime(el2) + (m ? ' · فاضل ~' + m[1] : '');
+    }, 1000);
     w.postMessage({ type: 'run', modelUrl: MODEL.url, dimF: MODEL.dimF, left: xL, right: xR, gain: 1 / norm }, [xL.buffer, xR.buffer]);
   } catch (e) {
     stopBusy();
